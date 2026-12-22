@@ -3,6 +3,8 @@
 **A production multi-agent system for structured trading analysis, built on Hermes Agent and
 operated on a self-managed VPS.**
 
+[![CI (portfolio examples)](https://github.com/brunotorrespereira/hermes-ai-multi-agent-system/actions/workflows/ci.yml/badge.svg)](https://github.com/brunotorrespereira/hermes-ai-multi-agent-system/actions/workflows/ci.yml)
+
 `AI Engineering` · `Multi-Agent Systems` · `MCP` · `RAG` · `PostgreSQL / pgvector` · `Docker` · `DevOps`
 
 ---
@@ -110,6 +112,21 @@ Portfolio examples were also tested locally: MCP server (11 tests), hooks (7 tes
 privileges on a disposable PostgreSQL, and the backup/apply/rollback scripts in five scenarios.
 See [`evidence/portfolio/01-example-tests.md`](evidence/portfolio/01-example-tests.md).
 
+## Continuous integration
+
+A GitHub Actions workflow ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every
+push and pull request:
+
+- unit tests of the MCP server example and the Kanban hook example (Python 3.10 and 3.12);
+- syntax checks of all Python and YAML files, and `sh -n` + ShellCheck on the shell scripts.
+
+It runs with read-only repository permissions, uses no secrets, no network services and no paid
+APIs, and performs no deployment.
+
+> **Scope:** the CI badge reflects **only the sanitized examples in this repository**. It does not
+> test, build or deploy the production HERMES system, whose evidence is documented separately in
+> [`evidence/historical/`](evidence/historical/).
+
 ## Repository contents
 
 | Folder | Contents |
@@ -118,6 +135,7 @@ See [`evidence/portfolio/01-example-tests.md`](evidence/portfolio/01-example-tes
 | [`diagrams/`](diagrams/) | Architecture in Mermaid with active/pending status |
 | [`examples/`](examples/) | Sanitized, runnable examples: MCP servers, hybrid search SQL, hooks, RLS, configs, backup/rollback |
 | [`evidence/`](evidence/) | Test reports: historical production tests and portfolio example tests, kept separate |
+| [`.github/workflows/`](.github/workflows/) | CI for the portfolio examples (tests and syntax checks; no CD) |
 
 This repository is a **technical portfolio**. It does not contain the full production code,
 credentials, personal data or infrastructure identifiers; examples are adapted and simplified.
@@ -133,7 +151,8 @@ credentials, personal data or infrastructure identifiers; examples are adapted a
   not applied.
 - **Output-token limits** cannot be set through the framework configuration; worst-case reservation
   makes a low balance fail with HTTP 402. Mitigated by alerts, not eliminated.
-- **Single VPS, no swap, memory peak near the limit**; no CI/CD pipeline and no off-site backups yet.
+- **Single VPS, no swap, memory peak near the limit**; no CI/CD for the production
+  deployment (the CI above covers only the portfolio examples) and no off-site backups yet.
 - **Market data** comes only from screenshots; no market-data feed integration.
 
 Full status and roadmap: [`docs/11-status-and-roadmap.md`](docs/11-status-and-roadmap.md)

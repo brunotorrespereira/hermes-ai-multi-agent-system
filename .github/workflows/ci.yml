@@ -1,0 +1,103 @@
+# Continuous integration for the PORTFOLIO EXAMPLES only.
+#
+# What it validates: the sanitized example code in examples/ (MCP server, hooks, scripts, configs).
+# What it does NOT validate: the production HERMES system, its agents, database or server.
+# No deployment (no CD), no secrets, no network services, no paid APIs.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: the workflow only needs to read the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  syntax:
+    name: Syntax (Python, YAML, Shell)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python syntax
+        run: |
+          python - <<'EOF'
+          import ast, subprocess
+          files = subprocess.run(["git", "ls-files", "*.py"], check=True,
+                                 capture_output=True, text=True).stdout.split()
+          for path in files:
+              with open(path, encoding="utf-8") as fh:
+                  ast.parse(fh.read(), filename=path)
+              print(f"ok  {path}")
+          print(f"{len(files)} Python files parsed")
+          EOF
+
+      - name: YAML syntax
+        run: |
+          python -m pip install --quiet "PyYAML==6.0.2"
+          python - <<'EOF'
+          import subprocess, yaml
+          files = subprocess.run(["git", "ls-files", "*.yml", "*.yaml"], check=True,
+                                 capture_output=True, text=True).stdout.split()
+          for path in files:
+              with open(path, encoding="utf-8") as fh:
+                  list(yaml.safe_load_all(fh))
+              print(f"ok  {path}")
+          print(f"{len(files)} YAML files parsed")
+          EOF
+
+      - name: Shell syntax and lint
+        run: |
+          git ls-files -z '*.sh' | xargs -0 -n1 sh -n
+          shellcheck --version
+          git ls-files -z '*.sh' | xargs -0 shellcheck --shell=sh --severity=warning
+          echo "$(git ls-files '*.sh' | wc -l) shell scripts checked"
+
+  tests:
+    name: Example tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Standard library only: the MCP tests use a fake connection, the hook tests a temporary
+      # SQLite database. No database server, credentials or network access are needed.
+      - name: MCP server example tests
+        working-directory: examples/mcp
+        run: python -m unittest -v test_trading_db_server
+
+      - name: Kanban hook example tests
+        working-directory: examples/hooks
+        run: python -m unittest -v test_card_limit
