@@ -1,0 +1,40 @@
+# Registering stdio MCP servers on Hermes Agent profiles.
+# Origin: HERMES profile configs. Sanitized example.
+#
+# Native Hermes Agent keys: mcp_servers.<name>.{command,args,enabled,trust,timeout,tools.include}
+# Project decisions: one server per profile, explicit tool allowlist, isolated interpreter.
+
+# ---- coordinator profile (default) / config.yaml ---------------------------------------------
+mcp_servers:
+  trading_db:
+    # [ADAPTED] Production uses an isolated virtualenv and root-owned code under the data volume.
+    command: /data/mcp/venv/bin/python
+    args: ["-I", "/data/mcp/trading_db_server.py"]   # -I: isolated mode, ignores PYTHON* env and cwd
+    enabled: true
+    trust: full          # tools are fixed and validated server-side
+    timeout: 30
+    tools:
+      include:           # explicit allowlist: a new tool added to the server is NOT exposed automatically
+        - trading_registrar_analise
+        - trading_registrar_resultado
+        - trading_consultar
+
+# ---- technical-analysis profile (engenharia / ORION) / config.yaml ---------------------------
+# mcp_servers:
+#   conhecimento_db:
+#     command: /data/mcp/venv/bin/python
+#     args: ["-I", "/data/mcp/knowledge_server.py"]
+#     enabled: true
+#     trust: full
+#     timeout: 30
+#     tools:
+#       include: [conhecimento_buscar]
+#
+# tools:
+#   tool_search:
+#     enabled: "off"     # Part of P5-2 (application NOT confirmed): expose the MCP tool directly
+#                        # instead of behind the native tool_search/tool_describe/tool_call bridge.
+
+# [OMITTED] Credentials. Production keeps them in a separate file next to each server, owned by
+# root and readable only by the gateway group; agents have no terminal and the framework blocks
+# reading .env files.

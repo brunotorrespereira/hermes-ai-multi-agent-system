@@ -1,0 +1,32 @@
+# Docker Compose equivalent of the HERMES EasyPanel service — sanitized example.
+# [ADAPTED] Production runs on EasyPanel (Docker Swarm). Compose was the documented plan B
+# (same image, same isolation, no UI). Not used in production.
+
+services:
+  hermes-gateway:
+    image: nousresearch/hermes-agent:v0.22.6     # pinned tag: never latest/main/rc
+    # The image ENTRYPOINT is a dispatcher that must be PID 1 to start s6-overlay.
+    # With plain Docker/Compose, keep the entrypoint and pass only the arguments:
+    command: ["gateway", "run"]
+    # On EasyPanel the "Command" field replaces the entrypoint (runs via /bin/sh -c), so there it is:
+    #   exec /opt/hermes/docker/entrypoint-dispatch.sh gateway run
+    volumes:
+      - hermes-data:/opt/data                    # ALL state: config, SOULs, skills, SQLite, MCP servers
+    # No `ports:` and no domain: Telegram uses long polling (outbound HTTPS only).
+    # No docker.sock mount: agents cannot reach the host or other containers.
+    # No `user:` override: the image remaps UID/GID as root, then runs services as `hermes` (UID 10000).
+    environment: {}                              # secrets live on the volume, not in the orchestrator
+    restart: unless-stopped
+    deploy:
+      replicas: 1                                # framework rule: one gateway per data directory
+      resources:
+        limits:
+          memory: 1536M                          # raised from 1 GB after an OOM kill; host has no swap
+          cpus: "1.0"
+        reservations:
+          memory: 256M
+    # Equivalent of EasyPanel "Zero Downtime: OFF": never run two gateways on the same volume
+    # (they would also fight over Telegram polling). With Swarm: update_config.order: stop-first.
+
+volumes:
+  hermes-data:                                   # named volume, not a bind mount (SQLite WAL, SELinux)

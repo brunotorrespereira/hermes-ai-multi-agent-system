@@ -1,0 +1,36 @@
+# Wiring the hooks into Hermes Agent profiles. Origin: HERMES profile configs. Sanitized example.
+# Native keys: hooks.<event>[].{matcher, command, timeout, fail_closed}; hooks_auto_accept.
+# [ADAPTED] script locations are placeholders. Production scripts are root-owned, mode 555,
+# in a directory the agent user cannot write.
+
+# ---- coordinator profile (default) ------------------------------------------------------------
+hooks_auto_accept: false        # every hook command must be approved interactively by the operator
+hooks:
+  pre_tool_call:
+    - matcher: "^kanban_(create|unblock)$"
+      command: /data/hooks/card_limit.py coordinator
+      timeout: 10
+      fail_closed: true         # if the hook crashes or times out, the tool call is blocked
+  on_kanban_worker_exited:
+    - command: /data/hooks/credit_alert.py
+      timeout: 30               # observer: runs inside the dispatcher tick, before new spawns
+  # [OMITTED] post_tool_call on kanban_create (wake-only subscriptions) and
+  #           pre_tool_call on kanban_show/kanban_list (board-read cap) — flow-control hook.
+
+# ---- each specialist profile (pesquisa / engenharia / automacoes) -----------------------------
+# hooks_auto_accept: false
+# hooks:
+#   pre_tool_call:
+#     - matcher: "^kanban_create$"
+#       command: /data/hooks/card_limit.py deny
+#       timeout: 10
+#       fail_closed: true
+#     - matcher: "^(kanban_(show|list|attachments|attach|attach_url|comment)|read_file|search_files)$"
+#       command: /data/hooks/scope_guard.py
+#       timeout: 10
+#       fail_closed: true
+#   # TITAN only: pre_tool_call on ^kanban_complete$ -> execution-trace hook (fail-open). [OMITTED]
+
+# After editing: `hermes hooks list`, `hermes hooks doctor`, then approve each new
+# (event, command) pair. Changing a script's content does not require re-approval, so scripts must
+# not be writable by the agent user.

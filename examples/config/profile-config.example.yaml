@@ -1,0 +1,76 @@
+# Hermes Agent profile configuration — sanitized example (coordinator profile).
+# Origin: HERMES config.yaml files. [SIMPLIFIED] merged and annotated; specialist differences in comments.
+# Secrets are NOT here: they live in the profile's .env on the data volume, written by `hermes setup`.
+
+model:
+  provider: openrouter
+  default: google/gemini-3.8-flash      # multimodal; reasoning effort: medium (framework default kept)
+
+# fallback_providers:                   # designed, NOT configured in production
+#   - provider: gemini
+#     model: <gemini-flash-model>
+
+agent:
+  max_turns: 8                          # hard cap of model calls per run (ORION 10; others per role)
+  run_budget_seconds: 300
+  budget_warning_ratio: 0.75
+  disabled_toolsets:                    # authoritative deny list, valid on every platform
+    - browser
+    - terminal
+    - code_execution
+    - delegation                        # no sub-agents: fan-out multiplies tokens and inherits permissions
+    - cronjob                           # on demand only
+    - connections
+    - clarify
+    - session_search
+    - skills                            # ORION reads its skills with a restricted file tool instead
+    - todo
+    - web                               # ATLAS keeps web
+    - file                              # ORION keeps file (read-only by ownership + scope hook)
+    - vision                            # ORION keeps vision; the coordinator must not analyse charts
+    - image_gen
+    - video
+    - video_gen
+    - tts
+    - stt
+    - x_search
+    - computer_use
+    # kept for the coordinator: kanban, memory (+ MCP trading_db)
+    # never disable: kanban (coordination) ; context_engine (context management)
+
+tool_loop_guardrails:
+  hard_stop_enabled: true
+  loop_caps:
+    max_web_searches: 3                 # relevant for ATLAS
+
+kanban:
+  dispatch_profiles: [pesquisa, engenharia, automacoes]   # allowlist of worker profiles
+  dispatch_interval_seconds: 5          # hand-off wait ~107 s -> ~4 s
+  max_in_progress: 1                    # one specialist at a time
+  max_in_progress_per_profile: 1
+  failure_limit: 1
+  auto_decompose: false
+  review_dispatch: false
+
+cron:
+  catch_up_missed: false                # no recurring or catch-up jobs
+
+auxiliary:
+  background_review:
+    enabled: false                      # removed a ~30k-token memory-review fork every 10 turns
+
+display:
+  platforms:
+    telegram:
+      tool_progress: "off"              # one confirmation + one final answer per analysis
+      interim_assistant_messages: false
+      long_running_notifications: false
+
+# API server: disabled. Without a toolset restriction it would expose every tool, including terminal.
+
+# mcp_servers:  see examples/mcp/mcp_config.yaml
+# hooks:        see examples/hooks/hooks_config.yaml
+
+# [OMITTED] Environment-level setting in the profile .env:
+#   rate-limit cooldown ≈ 10 years (a card hitting a provider quota is parked, never auto-retried)
+#   per-profile safe write root (file writes restricted to the profile workspace)
